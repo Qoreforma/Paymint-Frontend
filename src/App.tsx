@@ -33,6 +33,7 @@ const History = lazy(() => import("./routes/dashboard/History"));
 const TxnHistoryDetail = lazy(() => import("./routes/dashboard/TxnHistoryDetail"));
 const NotificationsPage = lazy(() => import("./routes/dashboard/NotificationsPage"));
 const AffiliatePage = lazy(() => import("./routes/dashboard/AffiliatePage"));
+const LeaderboardPage = lazy(() => import("./routes/dashboard/LeaderboardPage"));
 const TransferFunds = lazy(() => import("./routes/dashboard/TransferFunds"));
 const ReferralPage = lazy(() => import("./routes/dashboard/ReferralPage"));
 const Status = lazy(() => import("./routes/dashboard/Status"));
@@ -190,6 +191,10 @@ function App() {
         {
           path: "affiliate",
           element: <AffiliatePage />
+        },
+        {
+          path: "leaderboard",
+          element: <LeaderboardPage />
         },
         {
           path: "referral",

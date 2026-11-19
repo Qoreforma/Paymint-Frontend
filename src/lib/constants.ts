@@ -37,7 +37,7 @@ import AirtelIcon from "@/assets/dashboard/airtel.svg"
 import nineMobile from "@/assets/dashboard/9mobile.svg"
 import glo from "@/assets/dashboard/globacom.svg"
 
-import { LuBell, LuBookOpenText, LuLink, LuMail } from "react-icons/lu";
+import { LuBell, LuBookOpenText, LuLink, LuMail, LuTrophy } from "react-icons/lu";
 import { IoPhonePortraitOutline } from "react-icons/io5";
 
 // NAVBAR
@@ -267,6 +267,13 @@ export const dashboardLinks = [
         link: "/dashboard/affiliate",
         subCategories: null,
         icon: VscGift,
+    },
+    {
+        id: 6,
+        label: "Leaderboard",
+        link: "/dashboard/leaderboard",
+        subCategories: null,
+        icon: LuTrophy,
     },
     {
         id: 5,
