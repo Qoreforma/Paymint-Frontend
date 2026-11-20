@@ -35,6 +35,15 @@ const settingsSections = [
   },
   {
     id: 3,
+    title: "KYC & Limits",
+    subtitle: "Verification status and daily transaction allowances",
+    path: "kyc",
+    icon: ShieldCheck,
+    color: "bg-teal-50 text-teal-600 border-teal-100",
+    verified: false,
+  },
+  {
+    id: 4,
     title: "Bank Info",
     subtitle: "Saved bank accounts for withdrawals",
     path: "bank-info",
@@ -43,7 +52,7 @@ const settingsSections = [
     verified: false,
   },
   {
-    id: 4,
+    id: 5,
     title: "Support",
     subtitle: "Reach our 24/7 customer support team",
     path: "support",
@@ -52,7 +61,7 @@ const settingsSections = [
     verified: false,
   },
   {
-    id: 5,
+    id: 6,
     title: "FAQs",
     subtitle: "Answers to frequently asked questions",
     path: "faqs",
@@ -112,6 +121,13 @@ const Settings = () => {
                   No PIN Set
                 </button>
               )}
+              <Link
+                to="kyc"
+                className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-400/20 text-blue-200 border border-blue-400/30 hover:bg-blue-400/30 transition-colors"
+              >
+                <ShieldCheck className="size-3" />
+                Tier {user?.kycTier || (user?.bvnVerified ? 2 : 1)}
+              </Link>
             </div>
           </div>
 

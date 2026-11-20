@@ -66,6 +66,30 @@ export type User = {
 
   bvnValidated: boolean;
   bvnVerified: boolean;
+  bvn?: string;
+  nin?: string;
+  kycTier?: number;
+  tier3Kyc?: {
+    status: "not_submitted" | "pending" | "approved" | "rejected";
+    submittedAt?: string;
+    reviewedAt?: string;
+    rejectionReason?: string;
+    addressProof?: {
+      url: string;
+      address: string;
+      state?: string;
+      city?: string;
+      postalCode?: string;
+    };
+    facialVerification?: {
+      url: string;
+    };
+    governmentId?: {
+      idType: string;
+      idNumber?: string;
+      url: string;
+    };
+  };
 
   emailVerifiedAt: string | null;
   phoneVerifiedAt: string | null;

@@ -46,6 +46,7 @@ const SettingsPage = lazy(() => import("./routes/dashboard/SettingsPage"));
 const AccountSettings = lazy(() => import("./components/dashboard/settings/AccountSettings"));
 const SecuritySettings = lazy(() => import("./components/dashboard/settings/SecuritySettings"));
 const BankInfoSettings = lazy(() => import("./components/dashboard/settings/BankInfoSettings"));
+const KycSettings = lazy(() => import("./components/dashboard/settings/KycSettings"));
 const Support = lazy(() => import("./components/dashboard/settings/Support"));
 const Faqs = lazy(() => import("./components/dashboard/settings/Faqs"));
 
@@ -227,6 +228,14 @@ function App() {
         {
           path: "settings/bank-info",
           element: <BankInfoSettings />
+        },
+        {
+          path: "settings/kyc",
+          element: <KycSettings />
+        },
+        {
+          path: "kyc",
+          element: <Navigate to="/dashboard/settings/kyc" replace />
         },
         {
           path: "settings/support",
