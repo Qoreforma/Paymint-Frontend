@@ -11,6 +11,7 @@ export interface StandingsItem {
   avatar: AvatarData;
   points: number;
   volume: number;
+  txnCount?: number;
   isCurrentUser: boolean;
 }
 
@@ -61,6 +62,7 @@ export interface LeaderboardResponseData {
     activeCategories: CategoryNavigation[];
   };
   standings: StandingsItem[];
+  surroundingStandings?: StandingsItem[];
 }
 
 export interface FetchLeaderboardParams {
