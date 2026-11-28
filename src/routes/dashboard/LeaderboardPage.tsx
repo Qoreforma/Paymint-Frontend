@@ -136,12 +136,38 @@ export const LeaderboardPage: React.FC = () => {
     return [...list].sort((a, b) => a.minVolume - b.minVolume);
   }, [data?.navigation?.activeLeagues]);
 
-  const standingsList = data?.standings || [];
-  const surroundingList = data?.surroundingStandings || [];
   const hasMyRowInDom =
-    standingsList.some((s) => s.isCurrentUser) ||
-    surroundingList.some((s) => s.isCurrentUser);
+    (data?.standings || []).some((s) => s.isCurrentUser) ||
+    (data?.surroundingStandings || []).some((s) => s.isCurrentUser);
   const currentViewingLeague = data?.userState?.viewingLeague;
+
+  const earlyRawMyLeague = (data?.userState?.myLeague || "").toLowerCase();
+  const earlyCurrentLeagueKey =
+    !earlyRawMyLeague || earlyRawMyLeague === "unranked"
+      ? (sortedLeagues[0]?.leagueKey || "bronze").toLowerCase()
+      : earlyRawMyLeague;
+  const earlyViewingLeagueKey = (
+    data?.userState?.viewingLeague ||
+    earlyCurrentLeagueKey ||
+    sortedLeagues[0]?.leagueKey ||
+    "bronze"
+  ).toLowerCase();
+  const earlyActiveCat =
+    selectedCategory === "overall"
+      ? null
+      : (data?.navigation?.activeCategories || []).find((c) => c.categoryKey === selectedCategory);
+  const earlyIsViewingMyLeague =
+    earlyViewingLeagueKey === earlyCurrentLeagueKey ||
+    earlyActiveCat?.rewardScope === "platform_wide";
+
+  const showFloatingRankBar = Boolean(
+    data &&
+    data.state !== "disabled" &&
+    data.state !== "no_active_season" &&
+    data.userState?.rank &&
+    earlyIsViewingMyLeague &&
+    (!hasMyRowInDom || !isMyRowVisible)
+  );
 
   useEffect(() => {
     const el = myRowRef.current;
@@ -160,7 +186,18 @@ export const LeaderboardPage: React.FC = () => {
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasMyRowInDom, standingsList, surroundingList, currentViewingLeague, selectedCategory]);
+  }, [hasMyRowInDom, data?.standings, data?.surroundingStandings, currentViewingLeague, selectedCategory]);
+
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent("paymint:leaderboard-bar", { detail: { visible: showFloatingRankBar } })
+    );
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent("paymint:leaderboard-bar", { detail: { visible: false } })
+      );
+    };
+  }, [showFloatingRankBar]);
 
   if (isLoading) {
     return (
@@ -192,7 +229,7 @@ export const LeaderboardPage: React.FC = () => {
 
   if (data.state === "disabled") {
     return (
-      <div className="w-full max-w-[780px] mx-auto">
+      <div className="w-full max-w-[780px] mx-auto -mx-1 md:mx-auto">
         <MobileHeaderBar />
         <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center max-w-md mx-auto shadow-xs my-8">
           <div className="w-14 h-14 bg-amber-50 rounded-full flex items-center justify-center mx-auto mb-4 border border-amber-200">
@@ -210,7 +247,7 @@ export const LeaderboardPage: React.FC = () => {
 
   if (data.state === "no_active_season") {
     return (
-      <div className="w-full max-w-[780px] mx-auto">
+      <div className="w-full max-w-[780px] mx-auto -mx-1 md:mx-auto">
         <MobileHeaderBar />
         <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center max-w-md mx-auto shadow-xs my-8">
           <div className="w-14 h-14 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-4 border border-blue-200">
@@ -289,16 +326,9 @@ export const LeaderboardPage: React.FC = () => {
   const podiumThird = standings[2];
   const listStandings = showPodium ? standings.slice(3) : standings;
 
-  const isViewingMyLeague =
-    viewingLeagueKey === currentLeagueKey || activeCategoryObj?.rewardScope === "platform_wide";
-
-  const showFloatingRankBar = Boolean(
-    userState.rank && isViewingMyLeague && (!hasMyRowInDom || !isMyRowVisible)
-  );
-
   return (
-    <div className="w-full max-w-[780px] mx-auto pb-8">
-      {/* Mobile In-Flow Sticky Header (never overlaps content) */}
+    <div className="w-full max-w-[780px] -mx-1 md:mx-auto pb-8">
+      {/* Mobile In-Flow Sticky Header (covers parent pt-5 so scrolled content never peeks above) */}
       <MobileHeaderBar onRefresh={() => refetch()} isFetching={isFetching} />
 
       {/* State Notice (Only when recalculating or closed) */}
@@ -318,133 +348,160 @@ export const LeaderboardPage: React.FC = () => {
 
       {/* Compact League Status & Progress Track Card (Non-clickable progression display) */}
       <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 mb-5 shadow-xs">
-        <div className="flex items-start sm:items-center justify-between gap-3 mb-5">
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className={cn(
-                "size-10 sm:size-11 rounded-xl bg-gradient-to-br text-white flex items-center justify-center shrink-0 shadow-xs",
-                currentTheme.gradient
-              )}
-            >
-              <Shield className="size-5 sm:size-6 fill-white/20" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight truncate">
-                {currentLeagueObj?.displayName || "Bronze League"}
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {isUnranked
-                  ? "Transact to enter this season's rankings (resets each season)"
-                  : nextLeagueObj
-                  ? `Spend ${formatCompactNaira(remainingToNextVolume)} more this season to unlock ${nextLeagueObj.displayName.replace(/\s+League$/i, "")}`
-                  : "Highest league unlocked for this season"}
-              </p>
-            </div>
+        <div className="flex items-center gap-3">
+          <div
+            className={cn(
+              "size-11 rounded-xl bg-gradient-to-br text-white flex items-center justify-center shrink-0 shadow-xs",
+              currentTheme.gradient
+            )}
+          >
+            <Shield className="size-6 fill-white/20" />
           </div>
-
-          {season && (
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200/90 text-amber-800 text-xs font-bold shrink-0">
-              <Clock className="size-3.5 text-amber-600" />
-              <span>{data.state === "closed" ? "Season ended" : countdownLabel || "Active"}</span>
-            </div>
-          )}
+          <div className="flex flex-col items-start gap-1 min-w-0">
+            <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight leading-tight">
+              {currentLeagueObj?.displayName || "Bronze League"}
+            </h2>
+            {season && (
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/90 text-amber-800 text-xs font-bold">
+                <Clock className="size-3.5 text-amber-600" />
+                <span>{data.state === "closed" ? "Season ended" : countdownLabel || "Active"}</span>
+              </div>
+            )}
+          </div>
         </div>
 
-        {/* Connected Progress Track */}
+        <p className="mt-3 w-full text-xs text-slate-500 leading-relaxed">
+          {isUnranked
+            ? "Transact to enter this season's rankings (resets each season)"
+            : nextLeagueObj
+              ? `Spend ${formatCompactNaira(remainingToNextVolume)} more this season to unlock ${nextLeagueObj.displayName.replace(/\s+League$/i, "")}`
+              : "Highest league unlocked for this season"}
+        </p>
+
+        {/* Connected Progress Track (equal columns, fits 360px mobile with zero cutoff) */}
         {trackLeagues.length > 0 && (
-          <div className="overflow-x-auto pb-1 scrollbar-none">
-            <div className="min-w-[420px] px-2">
-              <div className="relative flex items-start justify-between">
-                {trackLeagues.map((league: LeagueNavigation, idx: number) => {
-                  const isPast = idx < currentLeagueIdx;
-                  const isCurrent = idx === currentLeagueIdx;
-                  const isNext = idx === currentLeagueIdx + 1;
-                  const isLocked = idx > currentLeagueIdx;
-                  const shortName = league.displayName.replace(/\s+League$/i, "");
+          <div className="relative mt-5 w-full">
+            {/* Single track line from center of first circle to center of last circle */}
+            {trackLeagues.length > 1 && (
+              <div
+                className={cn(
+                  "absolute top-3 h-1 bg-slate-200 rounded-full overflow-hidden",
+                  trackLeagues.length === 3 && "left-[16.667%] right-[16.667%]"
+                )}
+                style={
+                  trackLeagues.length !== 3
+                    ? {
+                      left: `${100 / (2 * trackLeagues.length)}%`,
+                      right: `${100 / (2 * trackLeagues.length)}%`,
+                    }
+                    : undefined
+                }
+              >
+                <div
+                  className="h-full bg-[var(--brand,#0B45C8)] transition-all duration-500"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Math.max(
+                        0,
+                        ((currentLeagueIdx + segmentProgressPct / 100) /
+                          Math.max(1, trackLeagues.length - 1)) *
+                        100
+                      )
+                    )}%`,
+                  }}
+                />
+              </div>
+            )}
 
-                  // Connecting bar to next node
-                  const hasNextSegment = idx < trackLeagues.length - 1;
-                  const segmentFill = isPast ? 100 : isCurrent ? segmentProgressPct : 0;
+            <div
+              className={cn(
+                "relative z-10 w-full text-center grid",
+                trackLeagues.length === 3 && "grid-cols-3"
+              )}
+              style={
+                trackLeagues.length !== 3
+                  ? { gridTemplateColumns: `repeat(${trackLeagues.length}, minmax(0, 1fr))` }
+                  : undefined
+              }
+            >
+              {trackLeagues.map((league: LeagueNavigation, idx: number) => {
+                const isPast = idx < currentLeagueIdx;
+                const isCurrent = idx === currentLeagueIdx;
+                const isNext = idx === currentLeagueIdx + 1;
+                const isLocked = idx > currentLeagueIdx;
+                const shortName = league.displayName.replace(/\s+League$/i, "");
 
-                  return (
+                return (
+                  <div key={league.leagueKey} className="flex flex-col items-center px-0.5">
+                    {/* Node Circle */}
                     <div
-                      key={league.leagueKey}
-                      className="relative flex-1 flex flex-col items-center text-center"
-                    >
-                      {/* Connector Line to Next Node */}
-                      {hasNextSegment && (
-                        <div className="absolute top-3 left-1/2 w-full h-1 bg-slate-200 -z-0">
-                          <div
-                            className="h-full bg-[var(--brand,#0B45C8)] transition-all duration-500"
-                            style={{ width: `${segmentFill}%` }}
-                          />
-                        </div>
-                      )}
-
-                      {/* Node Circle */}
-                      <div
-                        className={cn(
-                          "relative z-10 size-6 rounded-full flex items-center justify-center border-2 transition-all",
-                          isCurrent
-                            ? "bg-[var(--brand,#0B45C8)] border-blue-200 ring-4 ring-blue-100 text-white"
-                            : isPast
+                      className={cn(
+                        "size-6 rounded-full flex items-center justify-center border-2 transition-all",
+                        isCurrent
+                          ? "bg-[var(--brand,#0B45C8)] border-blue-200 ring-4 ring-blue-100 text-white"
+                          : isPast
                             ? "bg-[var(--brand,#0B45C8)] border-[var(--brand,#0B45C8)] text-white"
                             : "bg-white border-slate-300 text-slate-400"
-                        )}
-                      >
-                        {isLocked ? (
-                          <Lock className="size-3" />
-                        ) : isPast ? (
-                          <Check className="size-3 stroke-[3]" />
-                        ) : (
-                          <span className="size-2 rounded-full bg-white" />
-                        )}
-                      </div>
+                      )}
+                    >
+                      {isLocked ? (
+                        <Lock className="size-3" />
+                      ) : isPast ? (
+                        <Check className="size-3 stroke-[3]" />
+                      ) : (
+                        <span className="size-2 rounded-full bg-white" />
+                      )}
+                    </div>
 
-                      {/* League Name & Real Unlock Rule */}
-                      <span
-                        className={cn(
-                          "mt-2 text-xs font-bold leading-tight",
-                          isCurrent
-                            ? "text-[var(--brand,#0B45C8)]"
-                            : isPast
+                    {/* League Name & Real Unlock Rule */}
+                    <span
+                      className={cn(
+                        "mt-2 text-[11px] sm:text-xs font-bold leading-tight",
+                        isCurrent
+                          ? "text-[var(--brand,#0B45C8)]"
+                          : isPast
                             ? "text-slate-700"
                             : "text-slate-400"
-                        )}
-                      >
-                        {shortName}
-                      </span>
-                      <span
-                        className={cn(
-                          "text-[10px] mt-0.5 leading-tight",
-                          isCurrent
-                            ? "text-slate-600 font-semibold"
-                            : isNext
+                      )}
+                    >
+                      {shortName}
+                    </span>
+                    <span
+                      className={cn(
+                        "text-[10px] mt-0.5 leading-tight",
+                        isCurrent
+                          ? "text-slate-600 font-semibold"
+                          : isNext
                             ? "text-slate-500 font-medium"
                             : "text-slate-400"
-                        )}
-                      >
-                        {isCurrent
-                          ? isUnranked
-                            ? "Starting tier"
-                            : "You're here"
-                          : isPast
+                      )}
+                    >
+                      {isCurrent
+                        ? isUnranked
+                          ? "Starting tier"
+                          : "You're here"
+                        : isPast
                           ? "Unlocked"
                           : `Min ${formatCompactNaira(league.minVolume)}`}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
       </div>
 
       {/* Single Place to Switch Leagues + Inline Actions on Desktop */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
         {sortedLeagues.length > 0 ? (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+          <div
+            className={cn(
+              "grid gap-2 w-full sm:flex sm:flex-wrap sm:w-auto",
+              sortedLeagues.length <= 3 ? "grid-cols-3" : "grid-cols-3"
+            )}
+          >
             {sortedLeagues.map((league) => {
               const key = league.leagueKey.toLowerCase();
               const isViewing = key === viewingLeagueKey;
@@ -457,7 +514,7 @@ export const LeaderboardPage: React.FC = () => {
                   type="button"
                   onClick={() => setSelectedLeague(league.leagueKey)}
                   className={cn(
-                    "px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer inline-flex items-center gap-1.5 border",
+                    "px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer inline-flex items-center justify-center gap-1.5 border",
                     isViewing
                       ? "bg-[var(--brand,#0B45C8)] text-white border-transparent shadow-xs"
                       : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
@@ -522,8 +579,8 @@ export const LeaderboardPage: React.FC = () => {
                   {activeRankBy === "volume"
                     ? "Ranked by spend volume"
                     : activeRankBy === "count"
-                    ? "Ranked by transaction count"
-                    : "Ranked by points"}
+                      ? "Ranked by transaction count"
+                      : "Ranked by points"}
                 </span>
               )}
             </div>
@@ -680,13 +737,13 @@ export const LeaderboardPage: React.FC = () => {
               </span>
               <div className="min-w-0">
                 <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                  Your Position · {currentLeagueObj?.displayName || "Bronze League"}
+                  Your position
                 </p>
                 {activeRankBy === "points" &&
-                userState.rank &&
-                userState.rank > 1 &&
-                userState.pointsToNextRank &&
-                userState.pointsToNextRank > 0 ? (
+                  userState.rank &&
+                  userState.rank > 1 &&
+                  userState.pointsToNextRank &&
+                  userState.pointsToNextRank > 0 ? (
                   <p className="text-[11px] font-medium text-blue-800">
                     {userState.pointsToNextRank.toLocaleString()} pts to pass #{userState.rank - 1}
                   </p>
@@ -734,7 +791,7 @@ const MobileHeaderBar: React.FC<{ onRefresh?: () => void; isFetching?: boolean }
   onRefresh,
   isFetching,
 }) => (
-  <div className="md:hidden sticky top-0 z-20 -mx-5 px-5 py-3 mb-4 bg-[#F9FAFB]/95 backdrop-blur-md border-b border-slate-200/70 flex items-center justify-between gap-2">
+  <div className="md:hidden sticky top-0 z-30 -mx-4 -mt-5 px-4 pt-4 pb-3 mb-4 bg-[#F9FAFB] border-b border-slate-200/80 flex items-center justify-between gap-2">
     <div className="flex items-center gap-2.5">
       <BackButton icon href="/dashboard" />
       <span className="text-slate-900 font-bold text-lg tracking-tight">Leaderboard</span>
@@ -798,59 +855,68 @@ const RankRow: React.FC<{
   rankBy,
   rowRef,
 }) => {
-  const metric = formatPrimaryMetric(item, rankBy);
-  return (
-    <div
-      ref={rowRef}
-      className={cn(
-        "px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 transition",
-        item.isCurrentUser
-          ? "bg-blue-50/80 shadow-[inset_4px_0_0_var(--brand,#0B45C8)]"
-          : "hover:bg-slate-50/70"
-      )}
-    >
-      <div className="flex items-center gap-3.5 min-w-0">
-        <div className="w-8 shrink-0 flex items-center justify-center">
-          <span className="text-sm font-bold font-mono text-slate-500">
-            {String(item.rank).padStart(2, "0")}
-          </span>
-        </div>
-
-        <div
-          className="size-10 rounded-full flex items-center justify-center text-white font-bold text-xs shrink-0 select-none shadow-xs"
-          style={{ backgroundColor: item.avatar?.color || "#0B45C8" }}
-        >
-          {item.avatar?.initials || "U"}
-        </div>
-
-        <div className="min-w-0 flex items-center gap-2">
-          <span className="text-sm sm:text-base font-semibold text-slate-900 truncate">
-            {item.displayName}
-          </span>
-          {item.isCurrentUser && (
-            <span className="px-2 py-0.5 bg-[var(--brand,#0B45C8)] text-white text-[10px] font-bold rounded-full uppercase tracking-wider shrink-0">
-              You
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="text-right shrink-0">
-        <div>
-          <span className="text-base sm:text-lg font-extrabold text-slate-900 font-mono">
-            {metric.value}
-          </span>
-          {metric.unit && (
-            <span className="text-[11px] font-semibold text-slate-400 ml-1">{metric.unit}</span>
-          )}
-        </div>
-        {metric.subtext && (
-          <span className="text-[10px] font-medium text-slate-400 block">{metric.subtext}</span>
+    const metric = formatPrimaryMetric(item, rankBy);
+    return (
+      <div
+        ref={rowRef}
+        className={cn(
+          "px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 transition",
+          item.isCurrentUser
+            ? "bg-blue-50/80 shadow-[inset_4px_0_0_var(--brand,#0B45C8)]"
+            : "hover:bg-slate-50/70"
         )}
+      >
+        <div className="flex items-center gap-3.5 min-w-0">
+          <div className="w-8 shrink-0 flex items-center justify-center">
+            <span className="text-sm font-bold font-mono text-slate-500">
+              {String(item.rank).padStart(2, "0")}
+            </span>
+          </div>
+
+          <div
+            className="size-10 rounded-full flex items-center justify-center text-white font-bold text-xs shrink-0 select-none shadow-xs"
+            style={{ backgroundColor: item.avatar?.color || "#0B45C8" }}
+          >
+            {item.avatar?.initials || "U"}
+          </div>
+
+          <div className="min-w-0 flex items-center gap-2">
+            {item.isCurrentUser ? (
+              <>
+                <span className="sm:hidden text-sm font-bold text-[var(--brand,#0B45C8)]">
+                  You
+                </span>
+                <span className="hidden sm:inline text-base font-semibold text-slate-900 truncate">
+                  {item.displayName}
+                </span>
+                <span className="hidden sm:inline-block px-2 py-0.5 bg-[var(--brand,#0B45C8)] text-white text-[10px] font-bold rounded-full uppercase tracking-wider shrink-0">
+                  You
+                </span>
+              </>
+            ) : (
+              <span className="text-sm sm:text-base font-semibold text-slate-900 truncate">
+                {item.displayName}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="text-right shrink-0">
+          <div>
+            <span className="text-base sm:text-lg font-extrabold text-slate-900 font-mono">
+              {metric.value}
+            </span>
+            {metric.unit && (
+              <span className="text-[11px] font-semibold text-slate-400 ml-1">{metric.unit}</span>
+            )}
+          </div>
+          {metric.subtext && (
+            <span className="text-[10px] font-medium text-slate-400 block">{metric.subtext}</span>
+          )}
+        </div>
       </div>
-    </div>
-  );
-};
+    );
+  };
 
 const PodiumCard: React.FC<{
   item: StandingsItem;
@@ -864,22 +930,22 @@ const PodiumCard: React.FC<{
     place === 1
       ? "ring-4 ring-amber-400"
       : place === 2
-      ? "ring-3 ring-slate-400"
-      : "ring-3 ring-orange-500/80";
+        ? "ring-3 ring-slate-400"
+        : "ring-3 ring-orange-500/80";
 
   const badgeBg =
     place === 1
       ? "bg-amber-400 text-amber-950"
       : place === 2
-      ? "bg-slate-300 text-slate-900"
-      : "bg-orange-600 text-white";
+        ? "bg-slate-300 text-slate-900"
+        : "bg-orange-600 text-white";
 
   const cardSurface =
     place === 1
       ? "bg-amber-50/80 border-amber-300/90 pb-4 -mt-2 shadow-sm"
       : place === 2
-      ? "bg-white border-slate-300 shadow-xs"
-      : "bg-orange-50/40 border-orange-400/90 shadow-xs";
+        ? "bg-white border-slate-300 shadow-xs"
+        : "bg-orange-50/40 border-orange-400/90 shadow-xs";
 
   return (
     <div

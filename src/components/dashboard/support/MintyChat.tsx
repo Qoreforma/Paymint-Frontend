@@ -428,6 +428,17 @@ const MintyChat = () => {
     [ticket, sendResolveFeedback, setAwaitingResolveFeedback]
   );
 
+  const [liftForFloatingBar, setLiftForFloatingBar] = useState(false);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const custom = e as CustomEvent<{ visible?: boolean }>;
+      setLiftForFloatingBar(Boolean(custom.detail?.visible));
+    };
+    window.addEventListener("paymint:leaderboard-bar", handler);
+    return () => window.removeEventListener("paymint:leaderboard-bar", handler);
+  }, []);
+
   const isClosed = ticketStatus === "closed" || ticketStatus === "resolved";
   const showWelcome = !ticket && !initialising;
   const canSend = !!ticket && !isClosed && !rateLimited;
@@ -439,7 +450,9 @@ const MintyChat = () => {
         id="minty-chat-trigger"
         aria-label="Open Minty support chat"
         onClick={() => setOpen(!isOpen)}
-        className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-brand text-white shadow-xl shadow-brand/40 flex items-center justify-center hover:scale-105 active:scale-95 transition-transform duration-150"
+        className={`fixed right-4 md:right-6 z-50 w-14 h-14 rounded-full bg-brand text-white shadow-xl shadow-brand/40 flex items-center justify-center hover:scale-105 active:scale-95 transition-all duration-200 ${
+          liftForFloatingBar ? "bottom-24 md:bottom-6" : "bottom-6"
+        }`}
         style={{ boxShadow: "0 8px 32px rgba(11,69,200,0.35)" }}
       >
         {isOpen ? (
