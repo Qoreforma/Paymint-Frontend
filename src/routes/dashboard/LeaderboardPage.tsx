@@ -136,6 +136,32 @@ export const LeaderboardPage: React.FC = () => {
     return [...list].sort((a, b) => a.minVolume - b.minVolume);
   }, [data?.navigation?.activeLeagues]);
 
+  const standingsList = data?.standings || [];
+  const surroundingList = data?.surroundingStandings || [];
+  const hasMyRowInDom =
+    standingsList.some((s) => s.isCurrentUser) ||
+    surroundingList.some((s) => s.isCurrentUser);
+  const currentViewingLeague = data?.userState?.viewingLeague;
+
+  useEffect(() => {
+    const el = myRowRef.current;
+    if (!hasMyRowInDom || !el || typeof IntersectionObserver === "undefined") {
+      setIsMyRowVisible(false);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        setIsMyRowVisible(Boolean(entry?.isIntersecting));
+      },
+      { threshold: 0.2 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMyRowInDom, standingsList, surroundingList, currentViewingLeague, selectedCategory]);
+
   if (isLoading) {
     return (
       <div className="w-full max-w-[780px] mx-auto py-16 flex flex-col items-center justify-center">
@@ -265,28 +291,6 @@ export const LeaderboardPage: React.FC = () => {
 
   const isViewingMyLeague =
     viewingLeagueKey === currentLeagueKey || activeCategoryObj?.rewardScope === "platform_wide";
-  const hasMyRowInDom =
-    standings.some((s) => s.isCurrentUser) ||
-    Boolean(surroundingStandings?.some((s) => s.isCurrentUser));
-
-  useEffect(() => {
-    const el = myRowRef.current;
-    if (!hasMyRowInDom || !el || typeof IntersectionObserver === "undefined") {
-      setIsMyRowVisible(false);
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        setIsMyRowVisible(Boolean(entry?.isIntersecting));
-      },
-      { threshold: 0.2 }
-    );
-
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [hasMyRowInDom, standings, surroundingStandings, viewingLeagueKey, selectedCategory]);
 
   const showFloatingRankBar = Boolean(
     userState.rank && isViewingMyLeague && (!hasMyRowInDom || !isMyRowVisible)
