@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Trophy,
@@ -102,6 +102,8 @@ export const LeaderboardPage: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>("overall");
   const [filterOpen, setFilterOpen] = useState(false);
   const [countdownLabel, setCountdownLabel] = useState("");
+  const [isMyRowVisible, setIsMyRowVisible] = useState(true);
+  const myRowRef = useRef<HTMLDivElement | null>(null);
 
   const {
     data,
@@ -263,35 +265,37 @@ export const LeaderboardPage: React.FC = () => {
 
   const isViewingMyLeague =
     viewingLeagueKey === currentLeagueKey || activeCategoryObj?.rewardScope === "platform_wide";
-  const showStickyRankBar = Boolean(userState.rank && isViewingMyLeague);
+  const hasMyRowInDom =
+    standings.some((s) => s.isCurrentUser) ||
+    Boolean(surroundingStandings?.some((s) => s.isCurrentUser));
+
+  useEffect(() => {
+    const el = myRowRef.current;
+    if (!hasMyRowInDom || !el || typeof IntersectionObserver === "undefined") {
+      setIsMyRowVisible(false);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        setIsMyRowVisible(Boolean(entry?.isIntersecting));
+      },
+      { threshold: 0.2 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMyRowInDom, standings, surroundingStandings, viewingLeagueKey, selectedCategory]);
+
+  const showFloatingRankBar = Boolean(
+    userState.rank && isViewingMyLeague && (!hasMyRowInDom || !isMyRowVisible)
+  );
 
   return (
     <div className="w-full max-w-[780px] mx-auto pb-8">
       {/* Mobile In-Flow Sticky Header (never overlaps content) */}
       <MobileHeaderBar onRefresh={() => refetch()} isFetching={isFetching} />
-
-      {/* Desktop Utility Strip (DashboardHeader already shows "Leaderboard" title) */}
-      <div className="hidden md:flex items-center justify-end gap-2 mb-4">
-        <a
-          href={HOW_IT_WORKS_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--brand,#0B45C8)] bg-blue-50/80 border border-blue-200/80 rounded-lg hover:bg-blue-100/70 transition"
-        >
-          <span>How ranking works</span>
-          <ExternalLink className="size-3.5" />
-        </a>
-        <button
-          type="button"
-          onClick={() => refetch()}
-          disabled={isFetching}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer transition"
-          title="Refresh rankings"
-        >
-          <RefreshCw className={cn("size-3.5", isFetching && "animate-spin text-blue-600")} />
-          <span>{isFetching ? "Updating..." : "Refresh"}</span>
-        </button>
-      </div>
 
       {/* State Notice (Only when recalculating or closed) */}
       {data.state === "recalculating" && (
@@ -326,10 +330,10 @@ export const LeaderboardPage: React.FC = () => {
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 {isUnranked
-                  ? "Transact to enter this season's rankings"
+                  ? "Transact to enter this season's rankings (resets each season)"
                   : nextLeagueObj
-                  ? `${formatCompactNaira(remainingToNextVolume)} more spend to unlock ${nextLeagueObj.displayName.replace(/\s+League$/i, "")}`
-                  : "Highest league unlocked"}
+                  ? `Spend ${formatCompactNaira(remainingToNextVolume)} more this season to unlock ${nextLeagueObj.displayName.replace(/\s+League$/i, "")}`
+                  : "Highest league unlocked for this season"}
               </p>
             </div>
           </div>
@@ -433,45 +437,71 @@ export const LeaderboardPage: React.FC = () => {
         )}
       </div>
 
-      {/* Single Place to Switch Leagues (Simple Tabs Above Rankings) */}
-      {sortedLeagues.length > 0 && (
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-2 mb-3 scrollbar-none">
-          {sortedLeagues.map((league) => {
-            const key = league.leagueKey.toLowerCase();
-            const isViewing = key === viewingLeagueKey;
-            const isMine = !isUnranked && key === currentLeagueKey;
-            const shortName = league.displayName.replace(/\s+League$/i, "");
+      {/* Single Place to Switch Leagues + Inline Actions on Desktop */}
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        {sortedLeagues.length > 0 ? (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+            {sortedLeagues.map((league) => {
+              const key = league.leagueKey.toLowerCase();
+              const isViewing = key === viewingLeagueKey;
+              const isMine = !isUnranked && key === currentLeagueKey;
+              const shortName = league.displayName.replace(/\s+League$/i, "");
 
-            return (
-              <button
-                key={league.leagueKey}
-                type="button"
-                onClick={() => setSelectedLeague(league.leagueKey)}
-                className={cn(
-                  "px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer inline-flex items-center gap-1.5 border",
-                  isViewing
-                    ? "bg-slate-900 text-white border-slate-900 shadow-xs"
-                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                )}
-              >
-                <span>{shortName}</span>
-                {isMine && (
-                  <span
-                    className={cn(
-                      "px-1.5 py-0.2 rounded-full text-[9px] font-bold uppercase",
-                      isViewing
-                        ? "bg-white/20 text-white"
-                        : "bg-blue-50 text-[var(--brand,#0B45C8)]"
-                    )}
-                  >
-                    You
-                  </span>
-                )}
-              </button>
-            );
-          })}
+              return (
+                <button
+                  key={league.leagueKey}
+                  type="button"
+                  onClick={() => setSelectedLeague(league.leagueKey)}
+                  className={cn(
+                    "px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer inline-flex items-center gap-1.5 border",
+                    isViewing
+                      ? "bg-[var(--brand,#0B45C8)] text-white border-transparent shadow-xs"
+                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                  )}
+                >
+                  <span>{shortName}</span>
+                  {isMine && (
+                    <span
+                      className={cn(
+                        "px-1.5 py-0.2 rounded-full text-[9px] font-bold uppercase",
+                        isViewing
+                          ? "bg-white/20 text-white"
+                          : "bg-blue-50 text-[var(--brand,#0B45C8)]"
+                      )}
+                    >
+                      You
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div />
+        )}
+
+        <div className="hidden md:flex items-center gap-2 shrink-0">
+          <a
+            href={HOW_IT_WORKS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--brand,#0B45C8)] bg-blue-50/90 border border-blue-200/80 rounded-xl hover:bg-blue-100/70 transition"
+          >
+            <span>How ranking works</span>
+            <ExternalLink className="size-3.5" />
+          </a>
+          <button
+            type="button"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 cursor-pointer transition"
+            title="Refresh rankings"
+          >
+            <RefreshCw className={cn("size-3.5", isFetching && "animate-spin text-blue-600")} />
+            <span>{isFetching ? "Updating..." : "Refresh"}</span>
+          </button>
         </div>
-      )}
+      </div>
 
       {/* Main Rankings Card */}
       <div className="bg-white border border-slate-200/90 rounded-2xl shadow-xs overflow-hidden">
@@ -593,9 +623,9 @@ export const LeaderboardPage: React.FC = () => {
             {showPodium && (
               <div className="px-4 sm:px-6 pt-7 pb-5 bg-gradient-to-b from-slate-50/90 to-white border-b border-slate-100">
                 <div className="grid grid-cols-3 gap-2.5 sm:gap-4 items-end max-w-xl mx-auto">
-                  <PodiumCard item={podiumSecond} place={2} rankBy={activeRankBy} />
-                  <PodiumCard item={podiumFirst} place={1} rankBy={activeRankBy} />
-                  <PodiumCard item={podiumThird} place={3} rankBy={activeRankBy} />
+                  <PodiumCard item={podiumSecond} place={2} rankBy={activeRankBy} rowRef={podiumSecond.isCurrentUser ? myRowRef : undefined} />
+                  <PodiumCard item={podiumFirst} place={1} rankBy={activeRankBy} rowRef={podiumFirst.isCurrentUser ? myRowRef : undefined} />
+                  <PodiumCard item={podiumThird} place={3} rankBy={activeRankBy} rowRef={podiumThird.isCurrentUser ? myRowRef : undefined} />
                 </div>
               </div>
             )}
@@ -603,7 +633,12 @@ export const LeaderboardPage: React.FC = () => {
             {/* Ranked Rows (#4+ when podium shown, or #1+ when <3 users) */}
             <div className="divide-y divide-slate-100">
               {listStandings.map((item: StandingsItem) => (
-                <RankRow key={`${item.rank}-${item.displayName}`} item={item} rankBy={activeRankBy} />
+                <RankRow
+                  key={`${item.rank}-${item.displayName}`}
+                  item={item}
+                  rankBy={activeRankBy}
+                  rowRef={item.isCurrentUser ? myRowRef : undefined}
+                />
               ))}
             </div>
 
@@ -617,7 +652,12 @@ export const LeaderboardPage: React.FC = () => {
                 </div>
                 <div className="divide-y divide-slate-100">
                   {surroundingStandings.map((item: StandingsItem) => (
-                    <RankRow key={`sur-${item.rank}-${item.displayName}`} item={item} rankBy={activeRankBy} />
+                    <RankRow
+                      key={`sur-${item.rank}-${item.displayName}`}
+                      item={item}
+                      rankBy={activeRankBy}
+                      rowRef={item.isCurrentUser ? myRowRef : undefined}
+                    />
                   ))}
                 </div>
               </div>
@@ -626,24 +666,28 @@ export const LeaderboardPage: React.FC = () => {
         )}
       </div>
 
-      {/* Sticky Bottom Rank Bar (keeps user's position anchored while scrolling) */}
-      {showStickyRankBar && (
-        <div className="sticky bottom-3 z-20 mt-4">
-          <div className="bg-slate-900 text-white rounded-2xl px-4 py-3 shadow-lg border border-slate-800 flex items-center justify-between gap-3">
+      {/* Fixed Bottom Rank Bar (only visible when user's row is out of view on screen) */}
+      {showFloatingRankBar && (
+        <div className="fixed bottom-4 left-4 right-4 md:left-[288px] md:right-20 z-30 pointer-events-none">
+          <div className="max-w-[780px] mx-auto pointer-events-auto bg-blue-50/95 backdrop-blur-md text-slate-900 rounded-2xl px-4 py-3 shadow-lg border border-blue-200 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <span className="px-2.5 py-1 rounded-lg bg-[var(--brand,#0B45C8)] text-white text-xs font-extrabold font-mono shrink-0">
                 #{userState.rank}
               </span>
               <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-bold truncate">
+                <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
                   Your Position · {currentLeagueObj?.displayName || "Bronze League"}
                 </p>
-                {activeRankBy === "points" && userState.pointsToNextRank && userState.pointsToNextRank > 0 ? (
-                  <p className="text-[11px] text-slate-300">
-                    {userState.pointsToNextRank.toLocaleString()} pts to next rank
+                {activeRankBy === "points" &&
+                userState.rank &&
+                userState.rank > 1 &&
+                userState.pointsToNextRank &&
+                userState.pointsToNextRank > 0 ? (
+                  <p className="text-[11px] font-medium text-blue-800">
+                    {userState.pointsToNextRank.toLocaleString()} pts to pass #{userState.rank - 1}
                   </p>
                 ) : (
-                  <p className="text-[11px] text-emerald-300 font-medium">
+                  <p className="text-[11px] text-emerald-700 font-semibold">
                     {userState.rank === 1 ? "Leading the table" : "Active rank"}
                   </p>
                 )}
@@ -652,26 +696,26 @@ export const LeaderboardPage: React.FC = () => {
             <div className="text-right shrink-0">
               {activeRankBy === "volume" ? (
                 <>
-                  <span className="text-sm sm:text-base font-extrabold font-mono">
+                  <span className="text-sm sm:text-base font-extrabold font-mono text-slate-900">
                     ₦{(userState.volume || 0).toLocaleString()}
                   </span>
-                  <span className="text-[10px] font-semibold text-slate-400 block">
+                  <span className="text-[10px] font-semibold text-slate-500 block">
                     {userState.points.toLocaleString()} PTS
                   </span>
                 </>
               ) : activeRankBy === "count" ? (
                 <>
-                  <span className="text-sm sm:text-base font-extrabold font-mono">
+                  <span className="text-sm sm:text-base font-extrabold font-mono text-slate-900">
                     {(userState.txnCount || 0).toLocaleString()}
                   </span>
-                  <span className="text-[10px] font-semibold text-slate-400 ml-1">TXNS</span>
+                  <span className="text-[10px] font-semibold text-slate-500 ml-1">TXNS</span>
                 </>
               ) : (
                 <>
-                  <span className="text-sm sm:text-base font-extrabold font-mono">
+                  <span className="text-sm sm:text-base font-extrabold font-mono text-slate-900">
                     {userState.points.toLocaleString()}
                   </span>
-                  <span className="text-[10px] font-semibold text-slate-400 ml-1">PTS</span>
+                  <span className="text-[10px] font-semibold text-slate-500 ml-1">PTS</span>
                 </>
               )}
             </div>
@@ -741,17 +785,23 @@ const formatPrimaryMetric = (
   };
 };
 
-const RankRow: React.FC<{ item: StandingsItem; rankBy: "points" | "volume" | "count" }> = ({
+const RankRow: React.FC<{
+  item: StandingsItem;
+  rankBy: "points" | "volume" | "count";
+  rowRef?: React.Ref<HTMLDivElement>;
+}> = ({
   item,
   rankBy,
+  rowRef,
 }) => {
   const metric = formatPrimaryMetric(item, rankBy);
   return (
     <div
+      ref={rowRef}
       className={cn(
         "px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 transition",
         item.isCurrentUser
-          ? "bg-blue-50/80 border-l-4 border-l-[var(--brand,#0B45C8)]"
+          ? "bg-blue-50/80 shadow-[inset_4px_0_0_var(--brand,#0B45C8)]"
           : "hover:bg-slate-50/70"
       )}
     >
@@ -802,7 +852,8 @@ const PodiumCard: React.FC<{
   item: StandingsItem;
   place: 1 | 2 | 3;
   rankBy: "points" | "volume" | "count";
-}> = ({ item, place, rankBy }) => {
+  rowRef?: React.Ref<HTMLDivElement>;
+}> = ({ item, place, rankBy, rowRef }) => {
   const isFirst = place === 1;
   const metric = formatPrimaryMetric(item, rankBy);
   const ringClass =
@@ -810,34 +861,37 @@ const PodiumCard: React.FC<{
       ? "ring-4 ring-amber-400"
       : place === 2
       ? "ring-3 ring-slate-400"
-      : "ring-3 ring-amber-600/70";
+      : "ring-3 ring-orange-500/80";
 
   const badgeBg =
     place === 1
       ? "bg-amber-400 text-amber-950"
       : place === 2
       ? "bg-slate-300 text-slate-900"
-      : "bg-amber-700 text-white";
+      : "bg-orange-600 text-white";
 
   const cardSurface =
     place === 1
       ? "bg-amber-50/80 border-amber-300/90 pb-4 -mt-2 shadow-sm"
       : place === 2
-      ? "bg-white border-slate-300/90 shadow-xs"
-      : "bg-white border-amber-200/90 shadow-xs";
+      ? "bg-white border-slate-300 shadow-xs"
+      : "bg-orange-50/40 border-orange-400/90 shadow-xs";
 
   return (
     <div
+      ref={rowRef}
       className={cn(
         "flex flex-col items-center text-center rounded-2xl border px-2 py-3.5 transition",
         cardSurface,
         item.isCurrentUser && "ring-2 ring-[var(--brand,#0B45C8)]"
       )}
     >
-      {/* Crown only on #1; no redundant #2 / #3 text since avatar badge shows rank */}
-      <div className="mb-1.5 flex items-center justify-center h-5">
-        {isFirst && <Crown className="size-5 text-amber-500 fill-amber-400" />}
-      </div>
+      {/* Crown only on #1; omit empty spacer on #2 and #3 */}
+      {isFirst && (
+        <div className="mb-1.5 flex items-center justify-center h-5">
+          <Crown className="size-5 text-amber-500 fill-amber-400" />
+        </div>
+      )}
 
       {/* Avatar with rank badge */}
       <div className="relative mb-2.5">
