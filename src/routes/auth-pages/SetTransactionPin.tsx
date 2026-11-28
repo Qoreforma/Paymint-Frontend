@@ -30,7 +30,6 @@ const SetTransactionPin = () => {
     const navigate = useNavigate();
 
     const {accessToken, user, refreshToken, setAuthData} = useAuth();
-    console.log({accessToken, user})
 
         const {mutate, isPending: isSettingPin} = useMutation({
             mutationFn: setTransactionPin,
@@ -54,7 +53,6 @@ const SetTransactionPin = () => {
 
     const handleSubmit = (e: FormEvent) => {
         e.preventDefault();
-        console.log({txnPin})
         mutate(txnPin)
     }
 

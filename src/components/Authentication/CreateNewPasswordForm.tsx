@@ -55,7 +55,6 @@ const CreateNewPasswordForm = ({showPasswordResetSuccessMessage, formData}: TCre
         })
      
          const onSubmit = (data: TFormData) => {
-            console.log({email: formData.email, token: formData.code, password: data.password})
             mutate({email: formData.email, token: formData.code, password: data.password})
          }
 

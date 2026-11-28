@@ -53,9 +53,6 @@ const GoogleLoginButton = ({disabled}: {disabled?: boolean}) => {
       const user = result.user;
       const idToken = await user.getIdToken(true);
 
-      console.log("User:", user);
-      console.log("ID Token:", idToken);
-
       mutate({payload: {googleIdToken: idToken}});
     } catch (error) {
       console.error("Google login error", error);
