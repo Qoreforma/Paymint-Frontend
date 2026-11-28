@@ -682,8 +682,8 @@ export const LeaderboardPage: React.FC = () => {
           <div>
             {/* Top 3 Podium */}
             {showPodium && (
-              <div className="px-4 sm:px-6 pt-7 pb-5 bg-gradient-to-b from-slate-50/90 to-white border-b border-slate-100">
-                <div className="grid grid-cols-3 gap-2.5 sm:gap-4 items-end max-w-xl mx-auto">
+              <div className="px-2.5 sm:px-6 pt-4 sm:pt-7 pb-3.5 sm:pb-5 bg-gradient-to-b from-slate-50/90 to-white border-b border-slate-100">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-4 items-end max-w-xl mx-auto">
                   <PodiumCard item={podiumSecond} place={2} rankBy={activeRankBy} rowRef={podiumSecond.isCurrentUser ? myRowRef : undefined} />
                   <PodiumCard item={podiumFirst} place={1} rankBy={activeRankBy} rowRef={podiumFirst.isCurrentUser ? myRowRef : undefined} />
                   <PodiumCard item={podiumThird} place={3} rankBy={activeRankBy} rowRef={podiumThird.isCurrentUser ? myRowRef : undefined} />
@@ -928,10 +928,10 @@ const PodiumCard: React.FC<{
   const metric = formatPrimaryMetric(item, rankBy);
   const ringClass =
     place === 1
-      ? "ring-4 ring-amber-400"
+      ? "ring-2 sm:ring-4 ring-amber-400"
       : place === 2
-        ? "ring-3 ring-slate-400"
-        : "ring-3 ring-orange-500/80";
+        ? "ring-2 sm:ring-3 ring-slate-400"
+        : "ring-2 sm:ring-3 ring-orange-500/80";
 
   const badgeBg =
     place === 1
@@ -942,7 +942,7 @@ const PodiumCard: React.FC<{
 
   const cardSurface =
     place === 1
-      ? "bg-amber-50/80 border-amber-300/90 pb-4 -mt-2 shadow-sm"
+      ? "bg-amber-50/80 border-amber-300/90 pb-3 sm:pb-4 -mt-1 sm:-mt-2 shadow-sm"
       : place === 2
         ? "bg-white border-slate-300 shadow-xs"
         : "bg-orange-50/40 border-orange-400/90 shadow-xs";
@@ -951,24 +951,24 @@ const PodiumCard: React.FC<{
     <div
       ref={rowRef}
       className={cn(
-        "flex flex-col items-center text-center rounded-2xl border px-2 py-3.5 transition",
+        "flex flex-col items-center text-center rounded-xl sm:rounded-2xl border px-1.5 py-2.5 sm:px-2 sm:py-3.5 transition",
         cardSurface,
         item.isCurrentUser && "ring-2 ring-[var(--brand,#0B45C8)]"
       )}
     >
       {/* Crown only on #1; omit empty spacer on #2 and #3 */}
       {isFirst && (
-        <div className="mb-1.5 flex items-center justify-center h-5">
-          <Crown className="size-5 text-amber-500 fill-amber-400" />
+        <div className="mb-1 sm:mb-1.5 flex items-center justify-center h-4 sm:h-5">
+          <Crown className="size-4 sm:size-5 text-amber-500 fill-amber-400" />
         </div>
       )}
 
       {/* Avatar with rank badge */}
-      <div className="relative mb-2.5">
+      <div className="relative mb-1.5 sm:mb-2.5">
         <div
           className={cn(
             "rounded-full flex items-center justify-center text-white font-bold select-none shadow-sm",
-            isFirst ? "size-14 sm:size-16 text-base" : "size-11 sm:size-12 text-xs",
+            isFirst ? "size-11 sm:size-16 text-sm sm:text-base" : "size-9 sm:size-12 text-[11px] sm:text-xs",
             ringClass
           )}
           style={{ backgroundColor: item.avatar?.color || "#0B45C8" }}
@@ -977,7 +977,7 @@ const PodiumCard: React.FC<{
         </div>
         <span
           className={cn(
-            "absolute -bottom-1.5 left-1/2 -translate-x-1/2 size-5 rounded-full text-[10px] font-black flex items-center justify-center border-2 border-white shadow-xs",
+            "absolute -bottom-1 sm:-bottom-1.5 left-1/2 -translate-x-1/2 size-4 sm:size-5 rounded-full text-[9px] sm:text-[10px] font-black flex items-center justify-center border-2 border-white shadow-xs",
             badgeBg
           )}
         >
@@ -986,8 +986,8 @@ const PodiumCard: React.FC<{
       </div>
 
       {/* Name */}
-      <div className="w-full px-1 mt-0.5">
-        <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+      <div className="w-full px-0.5 sm:px-1 mt-0.5">
+        <p className="text-[11px] sm:text-sm font-bold text-slate-900 truncate">
           {item.displayName}
         </p>
         {item.isCurrentUser && (
@@ -998,7 +998,7 @@ const PodiumCard: React.FC<{
       </div>
 
       {/* Ranked Metric */}
-      <div className="mt-1.5">
+      <div className="mt-1 sm:mt-1.5">
         <span className={cn("font-extrabold font-mono text-slate-900", isFirst ? "text-base" : "text-sm")}>
           {metric.value}
         </span>
