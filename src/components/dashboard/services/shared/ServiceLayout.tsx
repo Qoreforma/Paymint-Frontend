@@ -6,6 +6,21 @@ import { getWallet } from '@/lib/api/dashboard-apis/walletApis';
 import { formatAmount } from '@/lib/utils';
 import { Loader2, ArrowLeft, Plus, Eye } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import BannerSlot from '@/components/dashboard/shared/BannerSlot';
+import { BannerPlacement } from '@/lib/api/dashboard-apis/banners';
+
+const SERVICE_PLACEMENT_MAP: Record<string, BannerPlacement> = {
+  airtime: "airtime",
+  data: "data",
+  electricity: "electricity",
+  "tv-cable": "cable_tv",
+  cable_tv: "cable_tv",
+  betting: "betting",
+  epin: "epin",
+  smm: "smm",
+  airtime_cash: "airtime_cash",
+  "airtime-cash": "airtime_cash",
+};
 
 interface ServiceLayoutProps {
   title?: string;
@@ -43,6 +58,7 @@ const ServiceLayout = ({
   const recentTxns = historyData?.data || [];
 
   const [showBalance, setShowBalance] = useState(true);
+  const bannerPlacement = SERVICE_PLACEMENT_MAP[serviceType];
 
   return (
     <div className="w-full max-w-[1200px] mx-auto min-h-full pb-10">
@@ -151,6 +167,11 @@ const ServiceLayout = ({
               </button>
             </div>
           </div>
+
+          {/* Service Banner */}
+          {step === 1 && bannerPlacement && (
+            <BannerSlot placement={bannerPlacement} variant="compact" />
+          )}
 
           {/* Transaction Summary (Only show if there's data) */}
           {Object.keys(summaryData).length > 0 && (

@@ -15,6 +15,7 @@ import { SpinHistorySection } from "@/components/dashboard/rewards/SpinHistorySe
 import TierProgressCard from "@/components/dashboard/rewards/TierProgressCard";
 import ReferralRulesCard from "@/components/dashboard/affiliate/ReferralRulesCard";
 import { getUser } from "@/lib/api/authApi";
+import BannerSlot from "@/components/dashboard/shared/BannerSlot";
 
 const AffiliatePage = () => {
   const [copied, setCopied] = useState(false);
@@ -67,6 +68,8 @@ const AffiliatePage = () => {
             <p className="text-[#667085] font-medium text-xl w-full text-center mr-6">Affiliate</p>
         </div>
         <h1 className="text-[var(--aqua)] text-2xl font-medium text-left mb-8 max-md:hidden">Affiliate</h1>
+
+        <BannerSlot placement="referral" variant="compact" className="mb-6" />
 
         {uplineData && <UplineTable uplineData={uplineData} />}
 

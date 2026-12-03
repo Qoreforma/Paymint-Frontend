@@ -8,6 +8,7 @@ import SpinTicketNotice from "./SpinTicketNotice"
 import { getTimeOfDay } from "@/lib/utils"
 import { useState } from "react"
 import AllServicesModal from "./AllServicesModal"
+import BannerSlot from "../shared/BannerSlot"
 
 const Dashboard = () => {
   const {user} = useAuth()
@@ -28,6 +29,7 @@ const Dashboard = () => {
                   <BalanceCard />
                   <SpinTicketNotice />
                   <QuickActions />
+                  <BannerSlot placement="dashboard" className="mt-6" />
                 </div>
                 
                 <ServicesList onOpenAllServices={() => setIsServicesModalOpen(true)} />

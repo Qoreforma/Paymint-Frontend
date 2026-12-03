@@ -18,6 +18,7 @@ import {
   Transaction,
 } from "@/lib/api/dashboard-apis/txnHistoryApis";
 import { formatAmount } from "@/lib/utils";
+import BannerSlot from "@/components/dashboard/shared/BannerSlot";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -218,6 +219,9 @@ const History = () => {
           Export CSV
         </button>
       </div>
+
+      {/* ── Transactions Banner ── */}
+      <BannerSlot placement="transactions" variant="compact" className="mb-5" />
 
       {/* ── Status Filter Pills (Mobile App Style) ── */}
       <div className="flex items-center gap-2 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden mb-4">

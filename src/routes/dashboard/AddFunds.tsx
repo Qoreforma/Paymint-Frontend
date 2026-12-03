@@ -9,6 +9,7 @@ import { AddFundsSteps } from "@/components/dashboard/add-funds/add-funds-steps"
 import { getWallet, fetchProviders } from "@/lib/api/dashboard-apis/walletApis";
 import { getTxnHistory } from "@/lib/api/dashboard-apis/txnHistoryApis";
 import { formatAmount } from "@/lib/utils";
+import BannerSlot from "@/components/dashboard/shared/BannerSlot";
 
 const AddFunds = () => {
     const navigate = useNavigate();
@@ -113,6 +114,9 @@ const AddFunds = () => {
                             </div>
                         </div>
                     </div>
+
+                    {/* Wallet Banner */}
+                    {step === 1 && <BannerSlot placement="wallet" variant="compact" />}
 
                     {/* Recent Funding History */}
                     <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
