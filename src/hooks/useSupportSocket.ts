@@ -182,14 +182,34 @@ export const useSupportSocket = () => {
     []
   );
 
-  const sendMessage = useCallback((ticketId: string, text: string) => {
-    return new Promise<{ ok: boolean }>((resolve, reject) => {
-      if (!sharedSocket) return reject(new Error("Socket not connected"));
-      sharedSocket.emit("support:message", { ticketId, text }, (res: { ok: boolean }) => {
-        resolve(res);
+  const sendMessage = useCallback(
+    (
+      ticketId: string,
+      text: string,
+      options?: { type?: "text" | "image"; mediaUrl?: string }
+    ) => {
+      return new Promise<{ ok: boolean; error?: string }>((resolve, reject) => {
+        if (!sharedSocket) return reject(new Error("Socket not connected"));
+        sharedSocket.emit(
+          "support:message",
+          {
+            ticketId,
+            text,
+            ...(options?.type ? { type: options.type } : {}),
+            ...(options?.mediaUrl ? { mediaUrl: options.mediaUrl } : {}),
+          },
+          (res: { ok: boolean; error?: string }) => {
+            if (res && !res.ok) {
+              reject(new Error(res.error || "Failed to send message"));
+              return;
+            }
+            resolve(res);
+          }
+        );
       });
-    });
-  }, []);
+    },
+    []
+  );
 
   const sendResolveFeedback = useCallback(
     (ticketId: string, confirmed: boolean) => {

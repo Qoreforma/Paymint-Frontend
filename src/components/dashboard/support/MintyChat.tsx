@@ -7,6 +7,7 @@ import {
   openSupportTicket,
   fetchSupportMessages,
 } from "@/lib/api/dashboard-apis/supportApi";
+import { uploadToImageKit } from "@/lib/api/dashboard-apis/settingsApis";
 import type { SupportMessage, TopicChip } from "@/types/support";
 import { TOPIC_CHIPS } from "@/types/support";
 
@@ -129,7 +130,26 @@ const Bubble = ({
               : "bg-white text-[#101928] border border-gray-100 rounded-bl-sm"
           }`}
         >
-          <p className="whitespace-pre-wrap break-words">{message.text}</p>
+          {message.mediaUrl && (
+            <a
+              href={message.mediaUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => {
+                if (message.mediaUrl?.startsWith("blob:")) e.preventDefault();
+              }}
+              className="block mb-1.5 overflow-hidden rounded-xl"
+            >
+              <img
+                src={message.mediaUrl}
+                alt="Attachment"
+                className="max-h-52 w-full object-cover rounded-xl border border-black/10"
+              />
+            </a>
+          )}
+          {message.text && !(message.mediaUrl && message.text === "[Image]") && (
+            <p className="whitespace-pre-wrap break-words">{message.text}</p>
+          )}
         </div>
 
         {/* Action button (NAVIGATE / OPEN_TAB) */}
@@ -239,6 +259,7 @@ const MintyChat = () => {
     setMessages,
     appendMessage,
     replaceOptimisticMessage,
+    removeMessage,
     setAwaitingResolveFeedback,
   } = useSupportStore();
 
@@ -249,6 +270,12 @@ const MintyChat = () => {
   const [feedbackDone, setFeedbackDone] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [copiedTicket, setCopiedTicket] = useState(false);
+  const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
+  const [selectedImagePreview, setSelectedImagePreview] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [imageError, setImageError] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleCopyTicketNumber = () => {
     if (ticket?.ticketNumber) {
@@ -341,35 +368,138 @@ const MintyChat = () => {
     [joinTicket, appendMessage, setTicket]
   );
 
-  // ── Send a text message ───────────────────────────────────────────────────
+  const clearSelectedImage = useCallback(() => {
+    setSelectedImagePreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+    setSelectedImageFile(null);
+    setImageError(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (selectedImagePreview) {
+        URL.revokeObjectURL(selectedImagePreview);
+      }
+    };
+  }, [selectedImagePreview]);
+
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setImageError(null);
+    const allowedTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      setImageError("Only JPG, PNG, or WEBP images are supported.");
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setImageError("Image must be 5MB or smaller.");
+      e.target.value = "";
+      return;
+    }
+
+    setSelectedImagePreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return URL.createObjectURL(file);
+    });
+    setSelectedImageFile(file);
+  };
+
+  // ── Send a text and/or image message ──────────────────────────────────────
   const handleSend = useCallback(async () => {
     const text = inputText.trim();
-    if (!text || !ticket || rateLimited) return;
+    if ((!text && !selectedImageFile) || !ticket || rateLimited || uploadingImage) {
+      return;
+    }
 
     const tempId = generateTempId();
+    const imageFileToSend = selectedImageFile;
+    const localPreview = selectedImagePreview;
+
     const optimistic: SupportMessage = {
       _id: tempId,
       ticketId: ticket._id,
       sender: "user",
-      text,
-      type: "text",
+      text: text || "[Image]",
+      type: imageFileToSend ? "image" : "text",
+      mediaUrl: localPreview || undefined,
       createdAt: new Date().toISOString(),
       pending: true,
     };
 
     appendMessage(optimistic);
     setInputText("");
+    setImageError(null);
+
+    if (imageFileToSend) {
+      setSelectedImageFile(null);
+      setSelectedImagePreview(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
 
     try {
-      await sendMessage(ticket._id, text);
-      // Replace pending with confirmed (server will echo via socket:message)
-      // The socket handler will naturally update; mark as no longer pending
-      replaceOptimisticMessage(tempId, { ...optimistic, pending: false });
+      let uploadedUrl: string | undefined;
+      if (imageFileToSend) {
+        setUploadingImage(true);
+        const uploaded = await uploadToImageKit(imageFileToSend);
+        uploadedUrl = uploaded.url;
+      }
+
+      await sendMessage(ticket._id, text, {
+        type: uploadedUrl ? "image" : "text",
+        mediaUrl: uploadedUrl,
+      });
+
+      if (localPreview) {
+        URL.revokeObjectURL(localPreview);
+      }
+
+      replaceOptimisticMessage(tempId, {
+        ...optimistic,
+        mediaUrl: uploadedUrl || optimistic.mediaUrl,
+        pending: false,
+      });
     } catch (err) {
       console.error("[MintyChat] Failed to send message:", err);
-      // Keep the optimistic message but mark as error — simplest UX
+      removeMessage(tempId);
+      if (text) {
+        setInputText(text);
+      }
+      if (imageFileToSend) {
+        setSelectedImageFile(imageFileToSend);
+        setSelectedImagePreview((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return URL.createObjectURL(imageFileToSend);
+        });
+        setImageError("Failed to send image. Please try again.");
+      } else {
+        setImageError("Failed to send message. Please try again.");
+      }
+    } finally {
+      setUploadingImage(false);
     }
-  }, [inputText, ticket, rateLimited, appendMessage, sendMessage, replaceOptimisticMessage]);
+  }, [
+    inputText,
+    selectedImageFile,
+    selectedImagePreview,
+    ticket,
+    rateLimited,
+    uploadingImage,
+    appendMessage,
+    sendMessage,
+    replaceOptimisticMessage,
+    removeMessage,
+  ]);
 
   // ── Handle Enter key ──────────────────────────────────────────────────────
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -622,8 +752,73 @@ const MintyChat = () => {
           </div>
         )}
 
+        {/* Image upload error */}
+        {imageError && (
+          <div className="px-4 py-1.5 bg-red-50 border-t border-red-100 text-xs text-red-600 flex items-center justify-between">
+            <span>{imageError}</span>
+            <button
+              type="button"
+              onClick={() => setImageError(null)}
+              className="text-red-500 font-semibold ml-2"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
+        {/* Selected image preview */}
+        {selectedImagePreview && (
+          <div className="px-3 py-2 border-t border-gray-100 bg-gray-50 flex items-center gap-3">
+            <div className="relative">
+              <img
+                src={selectedImagePreview}
+                alt="Selected upload"
+                className="w-14 h-14 object-cover rounded-xl border border-gray-200"
+              />
+              <button
+                type="button"
+                onClick={clearSelectedImage}
+                aria-label="Remove image"
+                className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-800 text-white text-[10px] flex items-center justify-center shadow-sm cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="text-xs text-slate min-w-0 flex-1">
+              <p className="font-medium text-[#101928] truncate">
+                {selectedImageFile?.name}
+              </p>
+              <p className="text-[11px] text-slate/70">
+                Add an optional caption or tap send
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Input area */}
         <div className="shrink-0 border-t border-gray-100 px-3 py-3 flex items-end gap-2 bg-white">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/jpg,image/webp"
+            className="hidden"
+            onChange={handleImageSelect}
+            disabled={!canSend || uploadingImage}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={!canSend || uploadingImage}
+            aria-label="Attach image"
+            title="Attach screenshot or image"
+            className="w-10 h-10 shrink-0 rounded-full bg-gray-100 hover:bg-gray-200 text-slate-600 flex items-center justify-center transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+              <circle cx="8.5" cy="8.5" r="1.5" />
+              <polyline points="21 15 16 10 5 21" />
+            </svg>
+          </button>
           <textarea
             ref={inputRef}
             id="minty-chat-input"
@@ -635,7 +830,7 @@ const MintyChat = () => {
               e.target.style.height = `${Math.min(e.target.scrollHeight, 100)}px`;
             }}
             onKeyDown={handleKeyDown}
-            disabled={!canSend}
+            disabled={!canSend || uploadingImage}
             placeholder={
               isClosed
                 ? "This chat is closed"
@@ -643,6 +838,8 @@ const MintyChat = () => {
                 ? "Select a topic above to start"
                 : rateLimited
                 ? "Please wait…"
+                : uploadingImage
+                ? "Uploading image…"
                 : "Type a message…"
             }
             className="flex-1 resize-none bg-gray-50 rounded-2xl px-4 py-2.5 text-sm text-[#101928] outline-none border border-gray-200 focus:border-brand transition-colors disabled:opacity-50 disabled:cursor-not-allowed leading-relaxed"
@@ -651,7 +848,7 @@ const MintyChat = () => {
           <button
             id="minty-chat-send"
             onClick={handleSend}
-            disabled={!inputText.trim() || !canSend}
+            disabled={(!inputText.trim() && !selectedImageFile) || !canSend || uploadingImage}
             aria-label="Send message"
             className="w-10 h-10 shrink-0 rounded-full bg-brand text-white flex items-center justify-center hover:opacity-90 active:scale-95 transition-all disabled:opacity-30 disabled:cursor-not-allowed"
           >

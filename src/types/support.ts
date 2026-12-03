@@ -56,6 +56,7 @@ export interface SupportMessage {
   senderName?: string;
   text: string;
   type: MessageType;
+  mediaUrl?: string | null;
   metadata?: MessageMetadata;
   createdAt: string;
   /** Optimistic flag — not from server */

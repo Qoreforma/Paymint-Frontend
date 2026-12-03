@@ -41,6 +41,7 @@ interface SupportStore {
   prependMessages: (messages: SupportMessage[]) => void; // load-older scroll-up
   appendMessage: (message: SupportMessage) => void;
   replaceOptimisticMessage: (tempId: string, confirmed: SupportMessage) => void;
+  removeMessage: (id: string) => void;
   setIsTyping: (typing: boolean, sender?: string | null) => void;
   setEscalationInfo: (info: EscalationInfo | null) => void;
   setAwaitingResolveFeedback: (waiting: boolean) => void;
@@ -99,6 +100,11 @@ const useSupportStore = create<SupportStore>((set, get) => ({
       messages: state.messages.map((m) =>
         m._id === tempId ? confirmed : m
       ),
+    })),
+
+  removeMessage: (id) =>
+    set((state) => ({
+      messages: state.messages.filter((m) => m._id !== id),
     })),
 
   setIsTyping: (typing, sender = null) =>
